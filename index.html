@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PIXELDEM — Top-Down Pixel RTS Demo</title>
+<style>
+:root{color-scheme:dark;--panel:#171d1a;--line:#52604d;--gold:#e5c779}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#090d0b;color:#e8e5ce;font-family:ui-monospace,Consolas,monospace}
+body{display:grid;place-items:center;padding:12px}
+.shell{width:min(100%,1000px);border:3px solid #59634c;background:#111713;box-shadow:0 0 0 3px #080b09,0 12px 40px #000}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:linear-gradient(#303a2c,#1c251d);border-bottom:2px solid #65704f;font-size:12px;letter-spacing:1px}
+.brand{font-weight:900;color:var(--gold)}.stats{color:#b9c9a4}
+.stage{position:relative;background:#17241b;line-height:0;overflow:hidden}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:manipulation;cursor:crosshair}
+.hint{position:absolute;left:8px;top:8px;padding:5px 7px;background:#0b100dcc;border:1px solid #677457;color:#e2e8c8;font-size:10px;line-height:1.35;pointer-events:none}
+.bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-top:2px solid #566149;background:#1a211b;font-size:11px;color:#c5cfb6}
+button{font:inherit;color:#f0e9ce;background:#3a4936;border:2px solid #78845c;padding:7px 10px;cursor:pointer}button:active{transform:translateY(1px);background:#566a48}
+@media(max-width:520px){.top,.bottom{font-size:10px;padding:7px}.hint{font-size:9px}.stats{max-width:48%;text-align:right}}
+</style>
+</head>
+<body>
+<main class="shell">
+ <header class="top"><span class="brand">PIXELDEM // FIELD TEST</span><span class="stats">TOP-DOWN • PIXEL ART • DEMO 01</span></header>
+ <section class="stage"><canvas id="game" width="320" height="180" aria-label="Top-down pixel art settlement demo"></canvas><div class="hint">TAP THE GROUND<br>TO MOVE THE SELECTED ROVER</div></section>
+ <footer class="bottom"><span id="status">UNIT SELECTED: SCOUT ROVER</span><button id="reset">RESET SCENE</button></footer>
+</main>
+<script>
+(()=> {
+const c=document.getElementById('game'),g=c.getContext('2d'),W=320,H=180;
+g.imageSmoothingEnabled=false;
+const colors={grass:['#526b3e','#597344','#4b6339','#60794a'],dark:'#314b30',road:'#8a7953',road2:'#a18c61',water:'#315d68',water2:'#477b80',gold:'#d5b76d'};
+let rover={x:91,y:116,tx:91,ty:116,selected:true},worker={x:153,y:105,t:0},tick=0;
+const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)};
+function tile(x,y){let n=(x*17+y*31+x*y*3)%4;rect(x*8,y*8,8,8,colors.grass[n]);if((x*7+y*13)%5===0){rect(x*8+2,y*8+2,1,1,'#78915a');rect(x*8+5,y*8+6,1,1,'#344e32')}}
+function tree(x,y){rect(x-4,y+3,8,5,'#493c2c');rect(x-6,y-4,12,9,'#29432c');rect(x-4,y-7,8,7,'#3f6338');rect(x-2,y-6,3,3,'#6e8950');rect(x-5,y+2,3,2,'#263c29')}
+function building(x,y,w,h,base,roof,label){rect(x+2,y+h-1,w,h>10?3:2,'#293329');rect(x,y,w,h,base);rect(x+2,y+2,w-4,h-4,roof);rect(x+3,y+3,w-6,2,'#c4b77a');rect(x+w/2-2,y+h-5,4,5,'#443e31');rect(x+2,y+2,2,h-4,'#e0ca85');rect(x+w-4,y+2,2,h-4,'#756e4c');if(label){g.font='5px monospace';g.fillStyle='#f2e7bd';g.fillText(label,x+1,y-3)}}
+function roverSprite(x,y){rect(x-7,y+5,14,3,'#29352d');rect(x-6,y-5,12,12,'#29352d');rect(x-4,y-6,8,12,'#75845b');rect(x-3,y-4,6,7,'#a0a56b');rect(x-2,y-3,3,3,'#c4b77a');rect(x-6,y-4,2,7,'#4b5541');rect(x+4,y-4,2,7,'#4b5541');rect(x-4,y+5,3,2,'#d1b66d');rect(x+2,y+5,3,2,'#d1b66d');if(rover.selected){g.strokeStyle='#f5df8b';g.strokeRect(Math.round(x-9)+.5,Math.round(y-8)+.5,18,17);rect(x-1,y-11,2,2,'#f5df8b')}}
+function workerSprite(x,y){rect(x-3,y-2,6,7,'#4c6a9a');rect(x-2,y-5,4,4,'#d6b17a');rect(x-3,y+4,2,3,'#343c32');rect(x+1,y+4,2,3,'#343c32')}
+function draw(){tick++;for(let y=0;y<23;y++)for(let x=0;x<40;x++)tile(x,y);
+ // small pond in the upper-right
+ rect(247,0,73,43,colors.water);for(let i=0;i<8;i++){rect(250+(i*19)%65,5+(i*11)%34,7,1,colors.water2)}
+ // dirt road
+ rect(0,83,320,13,colors.road);rect(0,85,320,1,colors.road2);for(let x=0;x<320;x+=16)rect(x,91,7,1,'#c1a978');
+ // paths around the base
+ rect(45,96,12,48,colors.road);rect(45,97,12,1,colors.road2);rect(57,134,111,10,colors.road);
+ // trees and rocks
+ [[20,25],[42,47],[18,151],[286,65],[300,116],[267,153],[211,25],[226,48],[190,155]].forEach(p=>tree(...p));
+ [[226,132],[236,135],[229,140],[35,113]].forEach(p=>{rect(p[0],p[1],5,4,'#77796b');rect(p[0]+1,p[1]-1,3,2,'#999a83')});
+ // base
+ building(74,38,43,31,'#64634a','#9a8b61','COMMAND');
+ building(133,43,29,23,'#66684c','#78865b','POWER');
+ building(178,108,31,24,'#696148','#9a8055','SUPPLY');
+ // little solar panels
+ for(let i=0;i<3;i++){rect(138+i*6,49,4,9,'#344e68');rect(139+i*6,50,2,7,'#6b8ca0')}
+ // selected move marker
+ if(Math.abs(rover.tx-rover.x)+Math.abs(rover.ty-rover.y)>2){rect(rover.tx-2,rover.ty-2,5,1,'#f5e18d');rect(rover.tx-2,rover.ty+2,5,1,'#f5e18d');rect(rover.tx-2,rover.ty-1,1,3,'#f5e18d');rect(rover.tx+2,rover.ty-1,1,3,'#f5e18d')}
+ let dx=rover.tx-rover.x,dy=rover.ty-rover.y,d=Math.hypot(dx,dy);if(d>0.6){rover.x+=dx/d*.65;rover.y+=dy/d*.65}
+ roverSprite(rover.x,rover.y);worker.t+=.06;workerSprite(worker.x+Math.sin(worker.t)*9,worker.y+Math.cos(worker.t*1.3)*3);
+ // subtle pixel HUD on map
+ rect(5,164,88,11,'#172019');rect(6,165,86,9,'#34432f');g.font='6px monospace';g.fillStyle='#e7d59a';g.fillText('GREENFIELD OUTPOST',10,172);
+ requestAnimationFrame(draw)}
+function move(e){const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;rover.tx=Math.max(9,Math.min(311,x));rover.ty=Math.max(12,Math.min(158,y));document.getElementById('status').textContent='UNIT SELECTED: SCOUT ROVER • MOVING'}
+c.addEventListener('pointerdown',move);
+document.getElementById('reset').addEventListener('click',()=>{rover.x=rover.tx=91;rover.y=rover.ty=116;document.getElementById('status').textContent='UNIT SELECTED: SCOUT ROVER'});
+draw();
+})();
+</script>
+</body></html>
