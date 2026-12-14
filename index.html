@@ -1,67 +1,158 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>PIXELDEM — Top-Down Pixel RTS Demo</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PIXELDEM — Field Prototype</title>
 <style>
-:root{color-scheme:dark;--panel:#171d1a;--line:#52604d;--gold:#e5c779}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#090d0b;color:#e8e5ce;font-family:ui-monospace,Consolas,monospace}
-body{display:grid;place-items:center;padding:12px}
-.shell{width:min(100%,1000px);border:3px solid #59634c;background:#111713;box-shadow:0 0 0 3px #080b09,0 12px 40px #000}
-.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:linear-gradient(#303a2c,#1c251d);border-bottom:2px solid #65704f;font-size:12px;letter-spacing:1px}
-.brand{font-weight:900;color:var(--gold)}.stats{color:#b9c9a4}
-.stage{position:relative;background:#17241b;line-height:0;overflow:hidden}
+:root{color-scheme:dark;background:#090c0a;color:#e5dfc7;font-family:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#090c0a}
+body{display:grid;place-items:center;padding:10px}
+.shell{width:min(100%,960px);border:3px solid #6b6956;background:#171b17;box-shadow:0 0 0 3px #050706,0 16px 45px #000}
+.top{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 11px;background:linear-gradient(#45483b,#272d25);border-bottom:2px solid #77745d;font-size:11px;letter-spacing:1px}
+.brand{font-weight:900;color:#e4c77c}.readout{color:#c3c6a9}
+.screen{position:relative;line-height:0;background:#20291e}
 canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:manipulation;cursor:crosshair}
-.hint{position:absolute;left:8px;top:8px;padding:5px 7px;background:#0b100dcc;border:1px solid #677457;color:#e2e8c8;font-size:10px;line-height:1.35;pointer-events:none}
-.bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-top:2px solid #566149;background:#1a211b;font-size:11px;color:#c5cfb6}
-button{font:inherit;color:#f0e9ce;background:#3a4936;border:2px solid #78845c;padding:7px 10px;cursor:pointer}button:active{transform:translateY(1px);background:#566a48}
-@media(max-width:520px){.top,.bottom{font-size:10px;padding:7px}.hint{font-size:9px}.stats{max-width:48%;text-align:right}}
+.footer{min-height:34px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 9px;background:linear-gradient(#30372d,#1b211b);border-top:2px solid #666d55;color:#c9c6a9;font-size:10px}
+button{font:inherit;font-weight:bold;color:#f0e5c4;background:linear-gradient(#596348,#343e30);border:2px solid #888766;padding:5px 10px;cursor:pointer}
+button:active{background:#687650}
+@media(max-width:520px){body{padding:4px}.top{height:26px;font-size:9px;padding:0 7px}.footer{font-size:9px}}
 </style>
 </head>
 <body>
 <main class="shell">
- <header class="top"><span class="brand">PIXELDEM // FIELD TEST</span><span class="stats">TOP-DOWN • PIXEL ART • DEMO 01</span></header>
- <section class="stage"><canvas id="game" width="320" height="180" aria-label="Top-down pixel art settlement demo"></canvas><div class="hint">TAP THE GROUND<br>TO MOVE THE SELECTED ROVER</div></section>
- <footer class="bottom"><span id="status">UNIT SELECTED: SCOUT ROVER</span><button id="reset">RESET SCENE</button></footer>
+<header class="top"><span class="brand">PIXELDEM // FIELD PROTOTYPE</span><span class="readout">SECTOR 04&nbsp; • &nbsp;CLEAR</span></header>
+<section class="screen"><canvas id="game" width="480" height="300" aria-label="Original overhead pixel art strategy game scene"></canvas></section>
+<footer class="footer"><span id="status">UTILITY CARRIER SELECTED · READY</span><button id="reset">RESET POSITION</button></footer>
 </main>
 <script>
 (()=> {
-const c=document.getElementById('game'),g=c.getContext('2d'),W=320,H=180;
+const c=document.getElementById('game'),g=c.getContext('2d'),W=480,H=300,MAP=360;
 g.imageSmoothingEnabled=false;
-const colors={grass:['#526b3e','#597344','#4b6339','#60794a'],dark:'#314b30',road:'#8a7953',road2:'#a18c61',water:'#315d68',water2:'#477b80',gold:'#d5b76d'};
-let rover={x:91,y:116,tx:91,ty:116,selected:true},worker={x:153,y:105,t:0},tick=0;
 const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)};
-function tile(x,y){let n=(x*17+y*31+x*y*3)%4;rect(x*8,y*8,8,8,colors.grass[n]);if((x*7+y*13)%5===0){rect(x*8+2,y*8+2,1,1,'#78915a');rect(x*8+5,y*8+6,1,1,'#344e32')}}
-function tree(x,y){rect(x-4,y+3,8,5,'#493c2c');rect(x-6,y-4,12,9,'#29432c');rect(x-4,y-7,8,7,'#3f6338');rect(x-2,y-6,3,3,'#6e8950');rect(x-5,y+2,3,2,'#263c29')}
-function building(x,y,w,h,base,roof,label){rect(x+2,y+h-1,w,h>10?3:2,'#293329');rect(x,y,w,h,base);rect(x+2,y+2,w-4,h-4,roof);rect(x+3,y+3,w-6,2,'#c4b77a');rect(x+w/2-2,y+h-5,4,5,'#443e31');rect(x+2,y+2,2,h-4,'#e0ca85');rect(x+w-4,y+2,2,h-4,'#756e4c');if(label){g.font='5px monospace';g.fillStyle='#f2e7bd';g.fillText(label,x+1,y-3)}}
-function roverSprite(x,y){rect(x-7,y+5,14,3,'#29352d');rect(x-6,y-5,12,12,'#29352d');rect(x-4,y-6,8,12,'#75845b');rect(x-3,y-4,6,7,'#a0a56b');rect(x-2,y-3,3,3,'#c4b77a');rect(x-6,y-4,2,7,'#4b5541');rect(x+4,y-4,2,7,'#4b5541');rect(x-4,y+5,3,2,'#d1b66d');rect(x+2,y+5,3,2,'#d1b66d');if(rover.selected){g.strokeStyle='#f5df8b';g.strokeRect(Math.round(x-9)+.5,Math.round(y-8)+.5,18,17);rect(x-1,y-11,2,2,'#f5df8b')}}
-function workerSprite(x,y){rect(x-3,y-2,6,7,'#4c6a9a');rect(x-2,y-5,4,4,'#d6b17a');rect(x-3,y+4,2,3,'#343c32');rect(x+1,y+4,2,3,'#343c32')}
-function draw(){tick++;for(let y=0;y<23;y++)for(let x=0;x<40;x++)tile(x,y);
- // small pond in the upper-right
- rect(247,0,73,43,colors.water);for(let i=0;i<8;i++){rect(250+(i*19)%65,5+(i*11)%34,7,1,colors.water2)}
- // dirt road
- rect(0,83,320,13,colors.road);rect(0,85,320,1,colors.road2);for(let x=0;x<320;x+=16)rect(x,91,7,1,'#c1a978');
- // paths around the base
- rect(45,96,12,48,colors.road);rect(45,97,12,1,colors.road2);rect(57,134,111,10,colors.road);
- // trees and rocks
- [[20,25],[42,47],[18,151],[286,65],[300,116],[267,153],[211,25],[226,48],[190,155]].forEach(p=>tree(...p));
- [[226,132],[236,135],[229,140],[35,113]].forEach(p=>{rect(p[0],p[1],5,4,'#77796b');rect(p[0]+1,p[1]-1,3,2,'#999a83')});
- // base
- building(74,38,43,31,'#64634a','#9a8b61','COMMAND');
- building(133,43,29,23,'#66684c','#78865b','POWER');
- building(178,108,31,24,'#696148','#9a8055','SUPPLY');
- // little solar panels
- for(let i=0;i<3;i++){rect(138+i*6,49,4,9,'#344e68');rect(139+i*6,50,2,7,'#6b8ca0')}
- // selected move marker
- if(Math.abs(rover.tx-rover.x)+Math.abs(rover.ty-rover.y)>2){rect(rover.tx-2,rover.ty-2,5,1,'#f5e18d');rect(rover.tx-2,rover.ty+2,5,1,'#f5e18d');rect(rover.tx-2,rover.ty-1,1,3,'#f5e18d');rect(rover.tx+2,rover.ty-1,1,3,'#f5e18d')}
- let dx=rover.tx-rover.x,dy=rover.ty-rover.y,d=Math.hypot(dx,dy);if(d>0.6){rover.x+=dx/d*.65;rover.y+=dy/d*.65}
- roverSprite(rover.x,rover.y);worker.t+=.06;workerSprite(worker.x+Math.sin(worker.t)*9,worker.y+Math.cos(worker.t*1.3)*3);
- // subtle pixel HUD on map
- rect(5,164,88,11,'#172019');rect(6,165,86,9,'#34432f');g.font='6px monospace';g.fillStyle='#e7d59a';g.fillText('GREENFIELD OUTPOST',10,172);
- requestAnimationFrame(draw)}
-function move(e){const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;rover.tx=Math.max(9,Math.min(311,x));rover.ty=Math.max(12,Math.min(158,y));document.getElementById('status').textContent='UNIT SELECTED: SCOUT ROVER • MOVING'}
+const line=(x,y,w,h,col)=>rect(x,y,w,h,col);
+const hash=(x,y)=>{let n=(x*374761393+y*668265263)|0;n=(n^(n>>>13))*1274126177;return (n^(n>>>16))>>>0};
+let carrier={x:125,y:224,tx:125,ty:224},worker={x:203,y:197,t:0},frame=0;
+function ground(){
+ const greens=['#394d32','#3e5435','#435a39','#35482f','#49603c','#3b5034'];
+ for(let y=0;y<H;y+=4)for(let x=0;x<MAP;x+=4){
+  const n=hash(x,y);rect(x,y,4,4,greens[n%greens.length]);
+  if(n%7===0)rect(x+(n>>4)%3,y+(n>>8)%3,1,1,'#718052');
+  if(n%13===0)rect(x+1,y+2,2,1,'#2b3d2b');
+ }
+ // mottled earth patches
+ for(let i=0;i<42;i++){let x=hash(i,8)%MAP,y=hash(i,19)%H;rect(x,y,2+(i%4),1,'#526443');if(i%3===0)rect(x+2,y+2,2,1,'#2e412d')}
+}
+function waterAndShore(){
+ // upper-right inlet, irregular bank
+ for(let y=0;y<112;y+=4)for(let x=280;x<MAP;x+=4){
+  let edge=300+Math.sin(y*.11)*15+Math.sin(y*.047)*10;
+  if(x>edge){let n=hash(x,y);rect(x,y,4,4,['#315966','#365f69','#3b6970','#2c515d'][n%4]);if(n%5===0)rect(x+1,y+1,2,1,'#6c8c83')}
+ }
+ for(let i=0;i<55;i++){let y=hash(i,77)%112,x=298+hash(i,99)%62;if(x<360&&x>300+Math.sin(y*.11)*15+Math.sin(y*.047)*10-7)rect(x,y,2+(i%3),2,'#9b9878')}
+ // pebble shoreline and water glints
+ for(let i=0;i<24;i++){let y=hash(i,41)%108,x=296+hash(i,52)%62;rect(x,y,3,1,'#b1a17a')}
+ for(let i=0;i<30;i++){let x=310+hash(i,13)%48,y=hash(i,21)%104;rect(x,y,3+(i%3),1,'#5b7f7d')}
+}
+function road(){
+ // broad worn dirt track with irregular edges
+ rect(0,148,MAP,27,'#695b43');rect(0,151,MAP,20,'#806d4d');rect(0,153,MAP,2,'#a18a61');rect(0,169,MAP,2,'#554c3b');
+ for(let x=0;x<MAP;x+=12){let n=hash(x,4);rect(x+(n%5),157+(n%7),3+(n%4),1,n%2?'#b29a6a':'#5f553f');if(n%3===0)rect(x+5,164,2,2,'#9b835a')}
+ // branch toward buildings
+ rect(92,173,20,90,'#6b5d43');rect(95,174,13,87,'#806d4d');rect(97,174,2,84,'#9e8960');
+ rect(104,235,145,17,'#6b5d43');rect(108,238,136,10,'#897451');
+}
+function rock(x,y,s=1){rect(x,y+2,7*s,3*s,'#454a42');rect(x+1*s,y,5*s,3*s,'#77796c');rect(x+2*s,y,3*s,1*s,'#a3a18a');rect(x+1*s,y+3*s,2*s,1*s,'#343c37')}
+function tree(x,y,s=1){
+ // shadow, trunk and layered canopy; all edges snap to the pixel grid
+ rect(x-7*s,y+7*s,17*s,5*s,'#29392a');
+ rect(x-1*s,y+4*s,5*s,8*s,'#554532');
+ rect(x-7*s,y-5*s,16*s,13*s,'#263b29');
+ rect(x-5*s,y-9*s,13*s,12*s,'#354f30');
+ rect(x-2*s,y-12*s,8*s,8*s,'#48643a');
+ rect(x-5*s,y-6*s,5*s,5*s,'#5c7543');
+ rect(x+2*s,y-8*s,5*s,5*s,'#6b8049');
+ rect(x-7*s,y+1*s,4*s,4*s,'#2c432d');
+ rect(x+5*s,y+1*s,4*s,4*s,'#30472e');
+ rect(x-3*s,y-8*s,3*s,2*s,'#819052');
+}
+function fence(x,y,len,vertical=false){for(let i=0;i<len;i+=6){rect(x+(vertical?0:i),y+(vertical?i:0),2,2,'#b0a17a');rect(x+(vertical?0:i),y+(vertical?i:0)+2,2,2,'#665a43')}}
+function building(x,y,w,h,kind){
+ // distinct original pixel-art structures with layered roofs and cast shadows
+ rect(x+4,y+h-1,w+2,7,'#253026');rect(x+2,y+h-2,w,5,'#343b2d');
+ const wall=kind==='hq'?'#777363':kind==='plant'?'#686a5a':'#74644c';
+ const roof=kind==='hq'?'#a29a7a':kind==='plant'?'#879079':'#9b7958';
+ rect(x,y+5,w,h-3,wall);rect(x+2,y+3,w-4,h-4,roof);
+ // dark outline and wall facets
+ rect(x,y+5,w,2,'#3b4035');rect(x,y+h-2,w,2,'#3b4035');
+ rect(x+2,y+7,3,h-10,'#4e5547');rect(x+w-5,y+7,3,h-10,'#4b5041');
+ // roof plates
+ rect(x+5,y+5,w-10,2,'#d0bd8a');rect(x+5,y+h-7,w-10,2,'#74684f');
+ for(let px=x+7;px<x+w-7;px+=8){rect(px,y+9,4,2,kind==='hq'?'#77775f':'#66715a');rect(px+1,y+11,2,2,'#b6a77d')}
+ // central raised roof cap
+ rect(x+w/2-7,y+1,14,9,'#343a34');rect(x+w/2-5,y,10,8,roof);rect(x+w/2-4,y+1,7,2,'#d5c28d');rect(x+w/2-2,y+4,4,3,'#59634e');
+ // entrance, steps, small windows
+ rect(x+w/2-3,y+h-8,6,8,'#292f2b');rect(x+w/2-2,y+h-7,4,6,'#66563e');rect(x+w/2-4,y+h-2,8,2,'#c1ad7d');
+ rect(x+6,y+13,4,4,'#293c42');rect(x+7,y+14,2,2,'#8ba0a0');
+ rect(x+w-10,y+13,4,4,'#293c42');rect(x+w-9,y+14,2,2,'#8ba0a0');
+ if(kind==='hq'){rect(x+4,y+2,8,3,'#8f2924');rect(x+5,y+3,6,1,'#d64c37');rect(x+w-12,y+2,8,3,'#8f2924')}
+ if(kind==='plant'){rect(x+w-13,y-8,8,14,'#55584a');rect(x+w-12,y-11,6,5,'#a0a08a');rect(x+w-11,y-9,4,2,'#64695e');rect(x+w-10,y-15,2,4,'#777c70')}
+ if(kind==='workshop'){rect(x+5,y+2,w-10,3,'#8e3028');rect(x+7,y+3,w-14,1,'#d65b43');rect(x+w-9,y+10,4,8,'#313b37')}
+}
+function silo(x,y){rect(x+2,y+9,18,4,'#28342d');rect(x,y+3,19,8,'#555b51');rect(x+2,y,15,8,'#a5a18a');rect(x+4,y-2,11,4,'#c2b995');rect(x+6,y+3,7,5,'#777c6c');rect(x+8,y+1,3,2,'#d6c9a0')}
+function carrierSprite(x,y){
+ // compact utility carrier, not a combat vehicle
+ rect(x-12,y+7,26,5,'#273027');rect(x-11,y-7,23,17,'#313b34');
+ rect(x-8,y-9,16,16,'#8c4a32');rect(x-6,y-8,12,13,'#b66b42');
+ rect(x-5,y-6,9,6,'#c7a477');rect(x-4,y-5,6,4,'#52676a');
+ rect(x-10,y-5,3,9,'#4c5444');rect(x+8,y-5,3,9,'#4c5444');
+ rect(x-8,y+8,5,3,'#d0b16a');rect(x+5,y+8,5,3,'#d0b16a');
+ rect(x-2,y+1,4,5,'#714632');rect(x-1,y+2,2,3,'#d1b47d');
+ rect(x-7,y-9,3,2,'#e1c47b');rect(x+5,y-9,3,2,'#e1c47b');
+ // selection brackets
+ rect(x-15,y-13,6,1,'#e5d28e');rect(x-15,y-13,1,5,'#e5d28e');rect(x+10,y-13,6,1,'#e5d28e');rect(x+15,y-13,1,5,'#e5d28e');
+ rect(x-15,y+13,6,1,'#e5d28e');rect(x-15,y+9,1,5,'#e5d28e');rect(x+10,y+13,6,1,'#e5d28e');rect(x+15,y+9,1,5,'#e5d28e');
+}
+function workerSprite(x,y){rect(x-4,y+4,9,3,'#28332a');rect(x-3,y-2,7,7,'#435b70');rect(x-2,y-6,5,5,'#d0ae7c');rect(x-2,y-7,5,2,'#9b4a32');rect(x-4,y+1,2,4,'#303a32');rect(x+3,y+1,2,4,'#303a32');rect(x-1,y-1,3,2,'#d8c18f')}
+function panel(){
+ rect(360,0,120,300,'#292c27');rect(360,0,3,300,'#77745e');rect(365,5,110,17,'#111713');g.font='bold 8px monospace';g.fillStyle='#e2d2a0';g.fillText('COMMAND',372,16);
+ // minimap frame
+ rect(370,29,91,76,'#080c0a');rect(373,32,85,70,'#5b604e');rect(375,34,81,66,'#40553a');
+ rect(414,34,42,29,'#315a62');rect(380,68,70,4,'#786849');rect(393,54,10,12,'#8b8469');rect(407,76,15,10,'#8d7655');
+ rect(397,58,5,4,'#a33d2c');rect(430,80,5,4,'#a33d2c');rect(414,64,5,4,'#c3b27e');
+ g.strokeStyle='#d5c17f';g.strokeRect(391.5,50.5,45,38);
+ // status and production-like cards, purely decorative base info
+ rect(370,113,91,2,'#706c55');g.font='7px monospace';g.fillStyle='#e0d3a6';g.fillText('FIELD REPORT',373,126);
+ const cards=[['OUTPOST','ONLINE'],['POWER','STABLE'],['SUPPLY','READY']];
+ cards.forEach((a,i)=>{let y=135+i*31;rect(370,y,91,25,'#41483a');rect(372,y+2,20,21,['#9b8b68','#879477','#98775a'][i]);rect(375,y+5,14,2,'#d1c29a');rect(375,y+10,10,2,'#565e4d');g.fillStyle='#eee1b9';g.font='7px monospace';g.fillText(a[0],397,y+10);g.fillStyle='#b9c79d';g.fillText(a[1],397,y+19)});
+ rect(370,235,91,2,'#706c55');g.font='7px monospace';g.fillStyle='#e0d3a6';g.fillText('SECTOR 04',373,248);g.fillStyle='#aab398';g.fillText('CLEAR WEATHER',373,260);g.fillText('NO ALERTS',373,271);
+ rect(370,280,91,13,'#161c17');g.fillStyle='#d5c17f';g.fillText('PIXELDEM  /  01',378,289);
+}
+function scene(){
+ frame++;ground();waterAndShore();road();
+ // scattered natural details
+ for(let i=0;i<34;i++){let x=hash(i,3)%MAP,y=hash(i,17)%H;if((x>270&&y<110)||(y>147&&y<178))continue;if(i%3===0)rock(x,y,1);else if(i%4===0)rect(x,y,2,1,'#9a956c')}
+ // trees arranged as natural clumps
+ [[24,36,1],[49,22,1],[37,75,1],[21,119,1],[58,210,1],[310,132,1],[338,154,1],[290,211,1],[327,238,1],[267,34,1],[252,83,1],[34,270,1],[72,278,1]].forEach(p=>tree(...p));
+ // small fenced service yard
+ fence(128,184,96);fence(128,184,48,true);fence(222,184,48,true);
+ // structures, with different silhouettes
+ building(66,91,54,44,'hq');building(151,57,43,38,'plant');building(170,207,54,39,'workshop');
+ silo(125,111);silo(231,207);
+ // pipes and cable runs
+ rect(119,103,7,2,'#8d8a70');rect(124,103,2,12,'#777d6b');rect(124,113,12,2,'#9b9272');
+ rect(194,74,14,3,'#686d5e');rect(204,73,3,12,'#686d5e');
+ // moving unit
+ let dx=carrier.tx-carrier.x,dy=carrier.ty-carrier.y,d=Math.hypot(dx,dy);if(d>0.4){carrier.x+=dx/d*.55;carrier.y+=dy/d*.55}
+ carrierSprite(carrier.x,carrier.y);worker.t+=.045;workerSprite(worker.x+Math.sin(worker.t)*7,worker.y+Math.cos(worker.t*1.1)*2);
+ // destination marker
+ if(d>2){rect(carrier.tx-3,carrier.ty-1,7,1,'#f1db91');rect(carrier.tx-3,carrier.ty+2,7,1,'#f1db91')}
+ panel();
+}
+function draw(){scene();requestAnimationFrame(draw)}
+function move(e){const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(x>=MAP)return;carrier.tx=Math.max(16,Math.min(MAP-18,x));carrier.ty=Math.max(18,Math.min(H-22,y));document.getElementById('status').textContent='UTILITY CARRIER SELECTED · MOVING'}
 c.addEventListener('pointerdown',move);
-document.getElementById('reset').addEventListener('click',()=>{rover.x=rover.tx=91;rover.y=rover.ty=116;document.getElementById('status').textContent='UNIT SELECTED: SCOUT ROVER'});
+document.getElementById('reset').addEventListener('click',()=>{carrier.x=carrier.tx=125;carrier.y=carrier.ty=224;document.getElementById('status').textContent='UTILITY CARRIER SELECTED · READY'});
 draw();
 })();
 </script>
